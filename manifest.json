@@ -1,0 +1,20 @@
+{
+  "name": "מעקב נוכחות",
+  "short_name": "נוכחות",
+  "description": "אפליקציה אישית למעקב אחר נוכחות בשיעורים",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#111827",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
