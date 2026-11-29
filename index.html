@@ -1,0 +1,167 @@
+
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10172b">
+<title>מעקב נוכחות</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:white;font-family:Arial;padding:18px}
+main{max-width:650px;margin:auto}
+h1{text-align:center;color:#91aaff}
+.card{background:#17223a;border:1px solid #30405e;border-radius:18px;padding:17px;margin:14px 0}
+button,input,textarea,select{font:inherit;border-radius:11px;padding:12px;border:0}
+button{background:#33466c;color:white;font-weight:bold;cursor:pointer}
+button:active{opacity:.7}
+input,textarea,select{background:#0c1427;color:white;width:100%;border:1px solid #405070}
+textarea{min-height:120px}
+.tabs{display:flex;gap:7px}
+.tabs button{flex:1}
+.primary{background:#718cff;color:#081126}
+.yes{background:#147b59}.no{background:#a7354b}
+.hidden{display:none}
+.big{font-size:32px;font-weight:bold}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.stat{background:#263653;padding:13px;border-radius:13px}
+.stat strong{display:block;font-size:27px;margin-top:5px}
+.lesson{font-size:30px;font-weight:bold;margin:20px 0}
+.row{display:flex;gap:9px}.row button{flex:1}
+label{display:block;margin:12px 0 6px}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+td,th{text-align:right;padding:9px;border-bottom:1px solid #34415b}
+.day{padding:12px 0;border-bottom:1px solid #34415b}
+.muted{color:#aab7d0;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>מעקב נוכחות</h1>
+<p style="text-align:center;color:#aab7d0">היעד השבועי שלך: עד 30% חיסורים</p>
+
+<div class="tabs">
+<button class="primary" onclick="page('today')">מעקב</button>
+<button onclick="page('system')">המערכת שלי</button>
+<button onclick="page('report')">דוחות</button>
+</div>
+
+<section id="today">
+<div class="card">
+<div id="dayTitle"></div>
+<div id="lessonBox"></div>
+</div>
+<div class="card">
+<h3>התקדמות השבוע</h3>
+<div class="statgrid">
+<div class="stat">נכנסתי<strong id="quickYes">0</strong></div>
+<div class="stat">החסרתי<strong id="quickNo">0</strong></div>
+</div>
+</div>
+</section>
+
+<section id="system" class="hidden">
+<div class="card">
+<h2>בניית המערכת</h2>
+<label>בחר יום</label>
+<select id="daySelect" onchange="loadDay()"></select>
+<label>כתוב את השיעורים לפי הסדר, כל שיעור בשורה נפרדת</label>
+<textarea id="lessons" placeholder="מתמטיקה&#10;אנגלית&#10;גמרא&#10;היסטוריה"></textarea>
+<button class="primary" onclick="saveDay()">שמור מערכת</button>
+<p id="saved"></p>
+</div>
+<div class="card">
+<h3>המערכת שלך</h3>
+<div id="systemPreview"></div>
+</div>
+</section>
+
+<section id="report" class="hidden">
+<div class="card">
+<h2>סיכום שבועי</h2>
+<div class="statgrid">
+<div class="stat">נכנסתי<strong id="totalYes">0</strong></div>
+<div class="stat">החסרתי<strong id="totalNo">0</strong></div>
+<div class="stat">סך השיעורים<strong id="totalAll">0</strong></div>
+<div class="stat">טרם סומנו<strong id="totalPending">0</strong></div>
+</div>
+<h2 id="percent" style="margin-top:20px">אחוז חיסורים: —</h2>
+<p id="goalStatus"></p>
+</div>
+<div class="card">
+<h2>פירוט לפי יום</h2>
+<div id="details"></div>
+</div>
+</section>
+</main>
+
+<script>
+const days=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const today=(new Date().getDay()+6)%7;
+let schedule=JSON.parse(localStorage.schedule||'{}');
+let answers=JSON.parse(localStorage.answers||'{}');
+let selected=0;
+let current=0;
+const week=(()=>{let d=new Date();let start=new Date(d.getFullYear(),0,1);return d.getFullYear()+'-'+Math.ceil((((d-start)/86400000)+start.getDay()+1)/7)})();
+function k(day,i){return week+'-'+day+'-'+i}
+function persist(){localStorage.schedule=JSON.stringify(schedule);localStorage.answers=JSON.stringify(answers)}
+function page(id){
+ document.querySelectorAll('main>section').forEach(x=>x.classList.add('hidden'));
+ document.getElementById(id).classList.remove('hidden');
+ if(id==='today')renderToday();
+ if(id==='system')renderSystem();
+ if(id==='report')renderReport();
+}
+function setup(){
+ daySelect.innerHTML=days.map((d,i)=>`<option value="${i}">${d}</option>`).join('');
+ renderToday();
+}
+function loadDay(){selected=+daySelect.value;lessons.value=(schedule[selected]||[]).join('\n')}
+function saveDay(){
+ selected=+daySelect.value;
+ schedule[selected]=lessons.value.split('\n').map(x=>x.trim()).filter(Boolean);
+ Object.keys(answers).forEach(key=>{let parts=key.split('-');if(+parts[2]===selected&&+parts[3]>=schedule[selected].length)delete answers[key]});
+ persist();saved.textContent='המערכת נשמרה בהצלחה!';renderSystem();
+}
+function renderSystem(){
+ loadDay();
+ systemPreview.innerHTML=days.map((d,i)=>`<div class="day"><b>${d}</b><p>${(schedule[i]||[]).map(esc).join(' · ')||'לא הוגדרו שיעורים'}</p></div>`).join('');
+}
+function renderToday(){
+ const list=schedule[today]||[];
+ dayTitle.innerHTML='<h2>יום '+days[today]+'</h2>';
+ current=list.findIndex((_,i)=>answers[k(today,i)]===undefined);
+ if(!list.length){
+ lessonBox.innerHTML='<p>עוד לא הגדרת שיעורים ליום הזה.</p><button onclick="page(\\'system\\')">הגדרת מערכת</button>';
+ }else if(current<0){
+ lessonBox.innerHTML='<h2>סיימת את כל השיעורים היום!</h2>';
+ }else{
+ lessonBox.innerHTML=`<p>שיעור ${current+1} מתוך ${list.length}</p><div class="lesson">${esc(list[current])}</div><h3>נכנסת לשיעור?</h3><div class="row"><button class="yes" onclick="answer(true)">נכנסתי</button><button class="no" onclick="answer(false)">לא נכנסתי</button></div>`;
+ }
+ let y=0,n=0;Object.values(answers).forEach(v=>{if(v===true)y++;if(v===false)n++});
+ quickYes.textContent=y;quickNo.textContent=n;
+}
+function answer(value){answers[k(today,current)]=value;persist();renderToday()}
+function renderReport(){
+ let y=0,n=0,all=0,html='';
+ days.forEach((d,di)=>{
+ const list=schedule[di]||[];all+=list.length;let dy=0,dn=0;
+ html+=`<div class="day"><h3>${d}</h3><p>`;
+ list.forEach((name,i)=>{
+ const v=answers[k(di,i)];
+ if(v===true){y++;dy++}if(v===false){n++;dn++}
+ html+=`${i+1}. ${esc(name)} — ${v===true?'נכנסתי':v===false?'החסרתי':'טרם סומן'}<br>`;
+ });
+ html+=`</p><b>נכנסתי: ${dy} | החסרתי: ${dn} | סך הכול: ${list.length}</b></div>`;
+ });
+ totalYes.textContent=y;totalNo.textContent=n;totalAll.textContent=all;totalPending.textContent=all-y-n;
+ let pct=y+n?100*n/(y+n):0;
+ percent.textContent='אחוז חיסורים: '+(y+n?pct.toFixed(1)+'%':'—');
+ goalStatus.textContent=y+n?(pct<=30?'עמדת ביעד של 30%!':'עדיין מעל היעד של 30%.'):'עדיין אין נתונים';
+ details.innerHTML=html;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+setup();
+</script>
+</body>
+</html>
