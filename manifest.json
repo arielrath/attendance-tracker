@@ -1,7 +1,7 @@
 {
   "name": "מעקב נוכחות",
   "short_name": "נוכחות",
-  "description": "אפליקציה אישית למעקב אחר נוכחות בשיעורים",
+  "description": "אפליקציה אישית למעקב אחר נוכחות בשיעורים, היעדרויות ודוחות שבועיים.",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./",
@@ -16,5 +16,6 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "id": "attendance-tracker"
 }
