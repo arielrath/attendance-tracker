@@ -2,13 +2,13 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
- <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#111827">
-<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#10172b">
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>מעקב נוכחות</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1020;color:white;font-family:Arial;padding:18px}
@@ -23,30 +23,31 @@ textarea{min-height:120px}
 .tabs{display:flex;gap:7px}
 .tabs button{flex:1}
 .primary{background:#718cff;color:#081126}
-.yes{background:#147b59}.no{background:#a7354b}
-.hidden{display:none}
+.yes{background:#147b59}
+.no{background:#a7354b}
+.hidden{display:none!important}
 .big{font-size:32px;font-weight:bold}
 .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .stat{background:#263653;padding:13px;border-radius:13px}
 .stat strong{display:block;font-size:27px;margin-top:5px}
 .lesson{font-size:30px;font-weight:bold;margin:20px 0}
-.row{display:flex;gap:9px}.row button{flex:1}
+.row{display:flex;gap:9px}
+.row button{flex:1}
 label{display:block;margin:12px 0 6px}
-table{width:100%;border-collapse:collapse;margin-top:10px}
-td,th{text-align:right;padding:9px;border-bottom:1px solid #34415b}
 .day{padding:12px 0;border-bottom:1px solid #34415b}
 .muted{color:#aab7d0;font-size:13px}
 </style>
 </head>
+
 <body>
 <main>
 <h1>מעקב נוכחות</h1>
 <p style="text-align:center;color:#aab7d0">היעד השבועי שלך: עד 30% חיסורים</p>
 
 <div class="tabs">
-<button class="primary" onclick="page('today')">מעקב</button>
-<button onclick="page('system')">המערכת שלי</button>
-<button onclick="page('report')">דוחות</button>
+<button class="primary" data-page="today">מעקב</button>
+<button data-page="system">המערכת שלי</button>
+<button data-page="report">דוחות</button>
 </div>
 
 <section id="today">
@@ -54,6 +55,7 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid #34415b}
 <div id="dayTitle"></div>
 <div id="lessonBox"></div>
 </div>
+
 <div class="card">
 <h3>התקדמות השבוע</h3>
 <div class="statgrid">
@@ -66,13 +68,16 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid #34415b}
 <section id="system" class="hidden">
 <div class="card">
 <h2>בניית המערכת</h2>
-<label>בחר יום</label>
-<select id="daySelect" onchange="loadDay()"></select>
-<label>כתוב את השיעורים לפי הסדר, כל שיעור בשורה נפרדת</label>
+<label for="daySelect">בחר יום</label>
+<select id="daySelect"></select>
+
+<label for="lessons">כתוב את השיעורים לפי הסדר, כל שיעור בשורה נפרדת</label>
 <textarea id="lessons" placeholder="מתמטיקה&#10;אנגלית&#10;גמרא&#10;היסטוריה"></textarea>
-<button class="primary" onclick="saveDay()">שמור מערכת</button>
+
+<button class="primary" id="saveButton">שמור מערכת</button>
 <p id="saved"></p>
 </div>
+
 <div class="card">
 <h3>המערכת שלך</h3>
 <div id="systemPreview"></div>
@@ -91,6 +96,7 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid #34415b}
 <h2 id="percent" style="margin-top:20px">אחוז חיסורים: —</h2>
 <p id="goalStatus"></p>
 </div>
+
 <div class="card">
 <h2>פירוט לפי יום</h2>
 <div id="details"></div>
@@ -99,82 +105,242 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid #34415b}
 </main>
 
 <script>
-const days=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
-const today=(new Date().getDay()+6)%7;
-let schedule=JSON.parse(localStorage.schedule||'{}');
-let answers=JSON.parse(localStorage.answers||'{}');
-let selected=0;
-let current=0;
-const week=(()=>{let d=new Date();let start=new Date(d.getFullYear(),0,1);return d.getFullYear()+'-'+Math.ceil((((d-start)/86400000)+start.getDay()+1)/7)})();
-function k(day,i){return week+'-'+day+'-'+i}
-function persist(){localStorage.schedule=JSON.stringify(schedule);localStorage.answers=JSON.stringify(answers)}
-function page(id){
- document.querySelectorAll('main>section').forEach(x=>x.classList.add('hidden'));
- document.getElementById(id).classList.remove('hidden');
- if(id==='today')renderToday();
- if(id==='system')renderSystem();
- if(id==='report')renderReport();
-}
-function setup(){
- daySelect.innerHTML=days.map((d,i)=>`<option value="${i}">${d}</option>`).join('');
- renderToday();
-}
-function loadDay(){selected=+daySelect.value;lessons.value=(schedule[selected]||[]).join('\n')}
-function saveDay(){
- selected=+daySelect.value;
- schedule[selected]=lessons.value.split('\n').map(x=>x.trim()).filter(Boolean);
- Object.keys(answers).forEach(key=>{let parts=key.split('-');if(+parts[2]===selected&&+parts[3]>=schedule[selected].length)delete answers[key]});
- persist();saved.textContent='המערכת נשמרה בהצלחה!';renderSystem();
-}
-function renderSystem(){
- loadDay();
- systemPreview.innerHTML=days.map((d,i)=>`<div class="day"><b>${d}</b><p>${(schedule[i]||[]).map(esc).join(' · ')||'לא הוגדרו שיעורים'}</p></div>`).join('');
-}
-function renderToday(){
- const list=schedule[today]||[];
- dayTitle.innerHTML='<h2>יום '+days[today]+'</h2>';
- current=list.findIndex((_,i)=>answers[k(today,i)]===undefined);
- if(!list.length){
- lessonBox.innerHTML='<p>עוד לא הגדרת שיעורים ליום הזה.</p><button onclick="page(\\'system\\')">הגדרת מערכת</button>';
- }else if(current<0){
- lessonBox.innerHTML='<h2>סיימת את כל השיעורים היום!</h2>';
- }else{
- lessonBox.innerHTML=`<p>שיעור ${current+1} מתוך ${list.length}</p><div class="lesson">${esc(list[current])}</div><h3>נכנסת לשיעור?</h3><div class="row"><button class="yes" onclick="answer(true)">נכנסתי</button><button class="no" onclick="answer(false)">לא נכנסתי</button></div>`;
- }
- let y=0,n=0;Object.values(answers).forEach(v=>{if(v===true)y++;if(v===false)n++});
- quickYes.textContent=y;quickNo.textContent=n;
-}
-function answer(value){answers[k(today,current)]=value;persist();renderToday()}
-function renderReport(){
- let y=0,n=0,all=0,html='';
- days.forEach((d,di)=>{
- const list=schedule[di]||[];all+=list.length;let dy=0,dn=0;
- html+=`<div class="day"><h3>${d}</h3><p>`;
- list.forEach((name,i)=>{
- const v=answers[k(di,i)];
- if(v===true){y++;dy++}if(v===false){n++;dn++}
- html+=`${i+1}. ${esc(name)} — ${v===true?'נכנסתי':v===false?'החסרתי':'טרם סומן'}<br>`;
- });
- html+=`</p><b>נכנסתי: ${dy} | החסרתי: ${dn} | סך הכול: ${list.length}</b></div>`;
- });
- totalYes.textContent=y;totalNo.textContent=n;totalAll.textContent=all;totalPending.textContent=all-y-n;
- let pct=y+n?100*n/(y+n):0;
- percent.textContent='אחוז חיסורים: '+(y+n?pct.toFixed(1)+'%':'—');
- goalStatus.textContent=y+n?(pct<=30?'עמדת ביעד של 30%!':'עדיין מעל היעד של 30%.'):'עדיין אין נתונים';
- details.innerHTML=html;
-}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-setup();
-</script>
+const days = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js")
-      .catch(error => console.error("Service Worker:", error));
+const today = new Date().getDay();
+
+function readStorage(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+let schedule = readStorage('schedule', {});
+let answers = readStorage('answers', {});
+let selected = 0;
+let current = 0;
+
+const week = (() => {
+  const d = new Date();
+  const start = new Date(d.getFullYear(), 0, 1);
+  return d.getFullYear() + '-' +
+    Math.ceil((((d - start) / 86400000) + start.getDay() + 1) / 7);
+})();
+
+const $ = id => document.getElementById(id);
+
+function key(day, index) {
+  return week + '-' + day + '-' + index;
+}
+
+function persist() {
+  localStorage.setItem('schedule', JSON.stringify(schedule));
+  localStorage.setItem('answers', JSON.stringify(answers));
+}
+
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  })[c]);
+}
+
+function page(id) {
+  document.querySelectorAll('main>section').forEach(section => {
+    section.classList.add('hidden');
+  });
+
+  $(id).classList.remove('hidden');
+
+  document.querySelectorAll('[data-page]').forEach(button => {
+    button.classList.toggle('primary', button.dataset.page === id);
+  });
+
+  if (id === 'today') renderToday();
+  if (id === 'system') renderSystem();
+  if (id === 'report') renderReport();
+}
+
+document.querySelectorAll('[data-page]').forEach(button => {
+  button.addEventListener('click', () => page(button.dataset.page));
+});
+
+function setup() {
+  $('daySelect').innerHTML = days.map((day, index) =>
+    `<option value="${index}">${day}</option>`
+  ).join('');
+
+  $('daySelect').addEventListener('change', loadDay);
+  $('saveButton').addEventListener('click', saveDay);
+
+  renderToday();
+}
+
+function loadDay() {
+  selected = Number($('daySelect').value);
+  $('lessons').value = (schedule[selected] || []).join('\n');
+}
+
+function saveDay() {
+  selected = Number($('daySelect').value);
+
+  schedule[selected] = $('lessons').value
+    .split('\n')
+    .map(item => item.trim())
+    .filter(Boolean);
+
+  persist();
+
+  $('saved').textContent = 'המערכת נשמרה בהצלחה!';
+  renderSystem();
+}
+
+function renderSystem() {
+  loadDay();
+
+  $('systemPreview').innerHTML = days.map((day, index) => {
+    const list = schedule[index] || [];
+
+    return `
+      <div class="day">
+        <b>${day}</b>
+        <p>${list.length
+          ? list.map(esc).join(' · ')
+          : 'לא הוגדרו שיעורים'}</p>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderToday() {
+  const list = schedule[today] || [];
+
+  $('dayTitle').innerHTML = `<h2>יום ${days[today]}</h2>`;
+
+  current = list.findIndex((_, index) =>
+    answers[key(today, index)] === undefined
+  );
+
+  if (!list.length) {
+    $('lessonBox').innerHTML = `
+      <p>עוד לא הגדרת שיעורים ליום הזה.</p>
+      <button id="goSystem">הגדרת מערכת</button>
+    `;
+
+    $('goSystem').addEventListener('click', () => page('system'));
+
+  } else if (current < 0) {
+    $('lessonBox').innerHTML = '<h2>סיימת את כל השיעורים היום!</h2>';
+
+  } else {
+    $('lessonBox').innerHTML = `
+      <p>שיעור ${current + 1} מתוך ${list.length}</p>
+      <div class="lesson">${esc(list[current])}</div>
+      <h3>נכנסת לשיעור?</h3>
+      <div class="row">
+        <button class="yes" id="answerYes">נכנסתי</button>
+        <button class="no" id="answerNo">לא נכנסתי</button>
+      </div>
+    `;
+
+    $('answerYes').addEventListener('click', () => answer(true));
+    $('answerNo').addEventListener('click', () => answer(false));
+  }
+
+  let yes = 0;
+  let no = 0;
+
+  days.forEach((day, dayIndex) => {
+    (schedule[dayIndex] || []).forEach((_, index) => {
+      const value = answers[key(dayIndex, index)];
+      if (value === true) yes++;
+      if (value === false) no++;
+    });
+  });
+
+  $('quickYes').textContent = yes;
+  $('quickNo').textContent = no;
+}
+
+function answer(value) {
+  if (current < 0) return;
+
+  answers[key(today, current)] = value;
+  persist();
+  renderToday();
+}
+
+function renderReport() {
+  let yes = 0;
+  let no = 0;
+  let all = 0;
+  let html = '';
+
+  days.forEach((day, dayIndex) => {
+    const list = schedule[dayIndex] || [];
+    all += list.length;
+
+    let dayYes = 0;
+    let dayNo = 0;
+
+    html += `<div class="day"><h3>${day}</h3><p>`;
+
+    list.forEach((name, index) => {
+      const value = answers[key(dayIndex, index)];
+
+      if (value === true) {
+        yes++;
+        dayYes++;
+      }
+
+      if (value === false) {
+        no++;
+        dayNo++;
+      }
+
+      html += `${index + 1}. ${esc(name)} — ${
+        value === true ? 'נכנסתי' :
+        value === false ? 'החסרתי' :
+        'טרם סומן'
+      }<br>`;
+    });
+
+    html += `</p><b>נכנסתי: ${dayYes} | החסרתי: ${dayNo} | סך הכול: ${list.length}</b></div>`;
+  });
+
+  $('totalYes').textContent = yes;
+  $('totalNo').textContent = no;
+  $('totalAll').textContent = all;
+  $('totalPending').textContent = all - yes - no;
+
+  const percentage = yes + no ? 100 * no / (yes + no) : 0;
+
+  $('percent').textContent = 'אחוז חיסורים: ' +
+    (yes + no ? percentage.toFixed(1) + '%' : '—');
+
+  $('goalStatus').textContent = yes + no
+    ? (percentage <= 30
+      ? 'עמדת ביעד של 30%!'
+      : 'עדיין מעל היעד של 30%.')
+    : 'עדיין אין נתונים';
+
+  $('details').innerHTML = html;
+}
+
+setup();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .catch(error => console.error('Service Worker:', error));
   });
 }
 </script>
-
 </body>
 </html>
