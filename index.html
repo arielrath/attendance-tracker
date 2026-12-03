@@ -25,6 +25,7 @@ textarea{min-height:120px}
 .primary{background:#718cff;color:#081126}
 .yes{background:#147b59}
 .no{background:#a7354b}
+.reset-button{background:#a7354b;width:100%;margin-top:15px}
 .hidden{display:none!important}
 .big{font-size:32px;font-weight:bold}
 .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -102,6 +103,7 @@ label{display:block;margin:12px 0 6px}
 </div>
 <h2 id="percent" style="margin-top:20px">אחוז חיסורים: —</h2>
 <p id="goalStatus"></p>
+<button class="reset-button" id="resetAnswersButton">איפוס והתחלה מיום ראשון</button>
 </div>
 
 <div class="card">
@@ -140,8 +142,6 @@ label{display:block;margin:12px 0 6px}
 <script>
 const days = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 
-const today = new Date().getDay();
-
 function readStorage(key, fallback) {
   try {
     const value = localStorage.getItem(key);
@@ -163,6 +163,13 @@ const week = (() => {
     Math.ceil((((d - start) / 86400000) + start.getDay() + 1) / 7);
 })();
 
+/* מתחילים ביום ראשון, ושומרים את היום הנוכחי גם אחרי רענון */
+let trackingDay = readStorage('trackingDay-' + week, 0);
+
+if (!Number.isInteger(trackingDay) || trackingDay < 0 || trackingDay > 6) {
+  trackingDay = 0;
+}
+
 const $ = id => document.getElementById(id);
 
 function key(day, index) {
@@ -172,6 +179,7 @@ function key(day, index) {
 function persist() {
   localStorage.setItem('schedule', JSON.stringify(schedule));
   localStorage.setItem('answers', JSON.stringify(answers));
+  localStorage.setItem('trackingDay-' + week, JSON.stringify(trackingDay));
 }
 
 function esc(value) {
@@ -213,6 +221,7 @@ function setup() {
   $('daySelect').addEventListener('change', loadDay);
   $('saveButton').addEventListener('click', saveDay);
   $('scheduleImage').addEventListener('change', handleImageUpload);
+  $('resetAnswersButton').addEventListener('click', resetAnswers);
 
   renderToday();
 }
@@ -234,6 +243,7 @@ function saveDay() {
 
   $('saved').textContent = 'המערכת נשמרה בהצלחה!';
   renderSystem();
+  renderToday();
 }
 
 function renderSystem() {
@@ -253,25 +263,67 @@ function renderSystem() {
   }).join('');
 }
 
-function renderToday() {
-  const list = schedule[today] || [];
+/* מוצא את היום הבא שיש בו שיעורים */
+function nextScheduledDay() {
+  for (let day = trackingDay + 1; day < days.length; day++) {
+    if ((schedule[day] || []).length > 0) {
+      return day;
+    }
+  }
 
-  $('dayTitle').innerHTML = `<h2>יום ${days[today]}</h2>`;
+  return -1;
+}
+
+/* מעבר ליום הבא */
+function goToNextDay() {
+  const next = nextScheduledDay();
+
+  if (next === -1) {
+    $('lessonBox').innerHTML = '<h2>סיימת את כל ימי השבוע!</h2>';
+    return;
+  }
+
+  trackingDay = next;
+  persist();
+  renderToday();
+}
+
+function renderToday() {
+  const list = schedule[trackingDay] || [];
+
+  $('dayTitle').innerHTML = `<h2>יום ${days[trackingDay]}</h2>`;
 
   current = list.findIndex((_, index) =>
-    answers[key(today, index)] === undefined
+    answers[key(trackingDay, index)] === undefined
   );
 
   if (!list.length) {
-    $('lessonBox').innerHTML = `
-      <p>עוד לא הגדרת שיעורים ליום הזה.</p>
-      <button id="goSystem">הגדרת מערכת</button>
-    `;
+    const next = nextScheduledDay();
 
-    $('goSystem').addEventListener('click', () => page('system'));
+    $('lessonBox').innerHTML = next === -1
+      ? '<h2>אין שיעורים נוספים השבוע.</h2>'
+      : `
+        <p>לא הוגדרו שיעורים ליום ${days[trackingDay]}.</p>
+        <button class="primary" id="nextDayButton">המשך ליום ${days[next]}</button>
+      `;
+
+    if (next !== -1) {
+      $('nextDayButton').addEventListener('click', goToNextDay);
+    }
 
   } else if (current < 0) {
-    $('lessonBox').innerHTML = '<h2>סיימת את כל השיעורים היום!</h2>';
+    const next = nextScheduledDay();
+
+    $('lessonBox').innerHTML = next === -1
+      ? '<h2>סיימת את כל ימי השבוע!</h2>'
+      : `
+        <h2>סיימת את כל השיעורים ביום ${days[trackingDay]}!</h2>
+        <button class="primary" id="nextDayButton">המשך ליום ${days[next]}</button>
+      `;
+
+    if (next !== -1) {
+      $('nextDayButton').addEventListener('click', goToNextDay);
+    }
 
   } else {
     $('lessonBox').innerHTML = `
@@ -306,9 +358,27 @@ function renderToday() {
 function answer(value) {
   if (current < 0) return;
 
-  answers[key(today, current)] = value;
+  answers[key(trackingDay, current)] = value;
   persist();
   renderToday();
+}
+
+/* איפוס הסימונים והתחלה מחדש מיום ראשון */
+function resetAnswers() {
+  const confirmed = confirm(
+    'למחוק את כל סימוני הנוכחות של השבוע ולהתחיל מחדש מיום ראשון?'
+  );
+
+  if (!confirmed) return;
+
+  answers = {};
+  trackingDay = 0;
+
+  persist();
+  renderToday();
+  renderReport();
+
+  alert('המעקב אופס! מתחילים מיום ראשון, מהשיעור הראשון.');
 }
 
 function renderReport() {
